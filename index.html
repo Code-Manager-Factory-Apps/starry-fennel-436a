@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Blue Roof, Dhaka — Premium Exhibit (design-bar rebuild, draft)</title>
+  <style>
+    :root { --primary: #0f766e; --accent: #38bdf8; --bg: #070b14; --panel: rgba(15,23,42,0.78); --text: #f8fafc; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    #stage { position: fixed; inset: 0; width: 100%; height: 100%; }
+    #compare-2d { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #070b14; opacity: 0; pointer-events: none; transition: opacity 0.18s ease; z-index: 5; }
+    #compare-2d.visible { opacity: 1; }
+    .hud-top { position: fixed; top: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; z-index: 10; }
+    .badge-card { pointer-events: auto; background: var(--panel); backdrop-filter: blur(12px); border: 1px solid rgba(148,163,184,0.22); border-radius: 14px; padding: 10px 14px; max-width: 440px; }
+    .badge-card h1 { margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; }
+    .badge-card p { margin: 3px 0 0; font-size: 0.78rem; color: #cbd5e1; }
+    .hud-bottom { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: var(--panel); backdrop-filter: blur(14px); border: 1px solid rgba(148,163,184,0.24); border-radius: 16px; padding: 10px 14px; z-index: 10; max-width: calc(100vw - 24px); }
+    button { appearance: none; border: 1px solid rgba(148,163,184,0.28); background: rgba(30,41,59,0.85); color: var(--text); font-size: 0.8rem; font-weight: 600; padding: 7px 11px; border-radius: 10px; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+    button:hover, button.active { background: var(--primary); border-color: var(--accent); }
+    .slider-wrap { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #cbd5e1; padding: 0 4px; }
+    input[type=range] { width: 92px; accent-color: var(--accent); }
+    #err-banner { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #070b14; z-index: 30; flex-direction: column; gap: 12px; padding: 24px; text-align: center; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="stage"></div>
+  <img id="compare-2d" src="assets/photo.jpg" alt="Original 2D photo">
+  <div class="hud-top">
+    <div class="badge-card">
+      <h1>Blue Roof, Dhaka — Premium Exhibit (design-bar rebuild, draft)</h1>
+      <p>Interactive 3D Depth Reconstruction (cpu-depth-v2-small)</p>
+    </div>
+  </div>
+  <div class="hud-bottom">
+    <button id="btn-hero" class="active">Hero</button>
+    <button id="btn-left">Left Orbit</button>
+    <button id="btn-right">Right Orbit</button>
+    <button id="btn-high">Elevated</button>
+    <button id="btn-drift" class="active">Drift</button>
+    <button id="btn-depth">Depth Map</button>
+    <button id="btn-compare">Hold 2D</button>
+    <label class="slider-wrap">Depth <input id="depth-slider" type="range" min="0.1" max="2.4" step="0.05" value="1.15"></label>
+  </div>
+  <div id="err-banner"><h2>WebGL Preview</h2><img src="assets/photo.jpg" style="max-width:90vw;max-height:70vh;border-radius:12px" alt="Fallback photo"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const ASPECT = 1.5556;
+    const stage = document.getElementById('stage');
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    } catch (e) {
+      document.getElementById('err-banner').style.display = 'flex';
+      throw e;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    stage.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070b14);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 50);
+    camera.position.set(0, 0.04, 3.1);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 1.4;
+    controls.maxDistance = 5.2;
+    controls.minAzimuthAngle = -0.58;
+    controls.maxAzimuthAngle = 0.58;
+    controls.minPolarAngle = Math.PI * 0.34;
+    controls.maxPolarAngle = Math.PI * 0.66;
+    controls.target.set(0, 0, 0.15);
+
+    const loader = new THREE.TextureLoader();
+    const colorTex = loader.load('assets/photo.jpg');
+    colorTex.colorSpace = THREE.SRGBColorSpace;
+    colorTex.minFilter = THREE.LinearFilter;
+    colorTex.magFilter = THREE.LinearFilter;
+
+    const depthTex = loader.load('assets/depth.png');
+    depthTex.minFilter = THREE.LinearFilter;
+    depthTex.magFilter = THREE.LinearFilter;
+
+    // Dense 320x320 frustum-projected depth mesh with sharp depth-discontinuity edge feathering
+    const planeW = ASPECT >= 1 ? 2.4 * ASPECT : 2.4;
+    const planeH = ASPECT >= 1 ? 2.4 : 2.4 / ASPECT;
+    const geo = new THREE.PlaneGeometry(planeW, planeH, 320, 320);
+
+    const uniforms = {
+      uColor: { value: colorTex },
+      uDepth: { value: depthTex },
+      uStrength: { value: 1.15 },
+      uShowDepth: { value: 0.0 },
+      uTexel: { value: new THREE.Vector2(1.0 / 320.0, 1.0 / 320.0) },
+    };
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms,
+      side: THREE.DoubleSide,
+      transparent: true,
+      vertexShader: `
+        uniform sampler2D uDepth;
+        uniform float uStrength;
+        varying vec2 vUv;
+        varying float vDepth;
+        void main() {
+          vUv = uv;
+          float d = texture2D(uDepth, uv).r;
+          vDepth = d;
+          vec3 pos = position;
+          // Push foreground forward (+z) and recess background (-z) while widening perspective slightly
+          float zOff = (d - 0.35) * uStrength;
+          pos.z += zOff;
+          float perspScale = 1.0 - zOff * 0.16;
+          pos.xy *= perspScale;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uColor;
+        uniform sampler2D uDepth;
+        uniform float uShowDepth;
+        uniform vec2 uTexel;
+        varying vec2 vUv;
+        varying float vDepth;
+        void main() {
+          // Detect steep depth discontinuities (e.g., wires/roof edge against distant sky/yard) to prevent stretched rubber-sheet streaks
+          float dL = texture2D(uDepth, vUv - vec2(uTexel.x, 0.0)).r;
+          float dR = texture2D(uDepth, vUv + vec2(uTexel.x, 0.0)).r;
+          float dU = texture2D(uDepth, vUv + vec2(0.0, uTexel.y)).r;
+          float dD = texture2D(uDepth, vUv - vec2(0.0, uTexel.y)).r;
+          float grad = max(abs(dR - dL), abs(dU - dD));
+          float alpha = 1.0 - smoothstep(0.16, 0.34, grad);
+          vec3 rgb = texture2D(uColor, vUv).rgb;
+          vec3 depthVis = vec3(vDepth * 0.25 + 0.1, vDepth * 0.85, 1.0 - vDepth * 0.45);
+          vec3 finalCol = mix(rgb, depthVis, uShowDepth);
+          gl_FragColor = vec4(finalCol, max(alpha, 0.15));
+        }
+      `,
+    });
+
+    const mesh = new THREE.Mesh(geo, mat);
+    scene.add(mesh);
+
+    // Subtle soft blurred backdrop behind discontinuity cuts so zero black gaps appear
+    const bgGeo = new THREE.PlaneGeometry(planeW * 1.18, planeH * 1.18);
+    const bgTex = loader.load("assets/photo.jpg");
+    bgTex.colorSpace = THREE.SRGBColorSpace;
+    const bgMat = new THREE.MeshBasicMaterial({ map: bgTex, color: 0xe2e8f0 });
+    const bgMesh = new THREE.Mesh(bgGeo, bgMat);
+    bgMesh.position.z = -0.68;
+    scene.add(bgMesh);
+
+    let autoDrift = true;
+    let targetPos = null;
+    const PRESETS = {
+      hero: new THREE.Vector3(0, 0.04, 3.1),
+      left: new THREE.Vector3(-1.05, 0.08, 2.85),
+      right: new THREE.Vector3(1.05, 0.08, 2.85),
+      high: new THREE.Vector3(0.15, 0.88, 2.95),
+    };
+    function setPreset(name, btnId) {
+      autoDrift = false;
+      document.getElementById('btn-drift').classList.remove('active');
+      targetPos = PRESETS[name].clone();
+      for (const id of ['btn-hero', 'btn-left', 'btn-right', 'btn-high']) {
+        document.getElementById(id).classList.toggle('active', id === btnId);
+      }
+    }
+    document.getElementById('btn-hero').onclick = () => setPreset('hero', 'btn-hero');
+    document.getElementById('btn-left').onclick = () => setPreset('left', 'btn-left');
+    document.getElementById('btn-right').onclick = () => setPreset('right', 'btn-right');
+    document.getElementById('btn-high').onclick = () => setPreset('high', 'btn-high');
+    document.getElementById('btn-drift').onclick = (e) => {
+      autoDrift = !autoDrift;
+      e.target.classList.toggle('active', autoDrift);
+      if (autoDrift) targetPos = null;
+    };
+    document.getElementById('btn-depth').onclick = (e) => {
+      uniforms.uShowDepth.value = uniforms.uShowDepth.value > 0.5 ? 0.0 : 1.0;
+      e.target.classList.toggle('active', uniforms.uShowDepth.value > 0.5);
+    };
+    const cmp = document.getElementById('compare-2d');
+    const bCmp = document.getElementById('btn-compare');
+    bCmp.onpointerdown = () => cmp.classList.add('visible');
+    bCmp.onpointerup = bCmp.onpointerleave = () => cmp.classList.remove('visible');
+    document.getElementById('depth-slider').oninput = (e) => {
+      uniforms.uStrength.value = parseFloat(e.target.value);
+    };
+    controls.addEventListener('start', () => {
+      autoDrift = false;
+      targetPos = null;
+      document.getElementById('btn-drift').classList.remove('active');
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      if (autoDrift) {
+        camera.position.x = Math.sin(t * 0.45) * 0.65;
+        camera.position.y = 0.05 + Math.cos(t * 0.35) * 0.18;
+        camera.position.z = 3.05 + Math.sin(t * 0.25) * 0.14;
+      } else if (targetPos) {
+        camera.position.lerp(targetPos, 0.08);
+        if (camera.position.distanceTo(targetPos) < 0.01) targetPos = null;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
